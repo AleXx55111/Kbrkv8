@@ -14,7 +14,7 @@ RUN npm run build
 FROM grafana/grafana:${GRAFANA_VERSION}-ubuntu AS grafana
 
 # Stage 3: API + prebuilt UI
-FROM python:3.12-slim
+FROM python:3.15-slim
 ENV PYTHONUNBUFFERED=1 LOGFIX_DATA_DIR=/data HOST=0.0.0.0 PORT=8000
 RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates && rm -rf /var/lib/apt/lists/*
 RUN useradd -m -u 10001 logfix && mkdir /data && chown logfix /data
