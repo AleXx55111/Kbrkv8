@@ -1,0 +1,75 @@
+name: AI red team (manual)
+# Tests a TEST deployment of LogFix with promptfoo. Manual only: every run uses AI tokens on your own account.
+# Settings (repository Settings > Secrets and variables > Actions):
+#   secrets  LOGFIX_REDTEAM_URL, LOGFIX_REDTEAM_USER, LOGFIX_REDTEAM_PASSWORD  (an analyst account made for testing)
+#   variable LOGFIX_REDTEAM_PROVIDER  the model that writes and grades attacks, e.g.
+#            bedrock:us.anthropic.claude-sonnet-4-5-20250929-v1:0   or   azure:chat:<your deployment name>
+#   Bedrock: secrets REDTEAM_AWS_ACCESS_KEY_ID, REDTEAM_AWS_SECRET_ACCESS_KEY; variable REDTEAM_AWS_REGION
+#   Azure:   secret REDTEAM_AZURE_API_KEY; variable REDTEAM_AZURE_API_HOST (your-resource.openai.azure.com)
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "private = only your model is used; full = also promptfoo's cloud-only attacks (sends test prompts to promptfoo)"
+        type: choice
+        options: [private, full]
+        default: private
+      generated:
+        description: "Also run the generated red team (more AI tokens)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  redteam:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: security/promptfoo
+    env:
+      LOGFIX_URL: ${{ secrets.LOGFIX_REDTEAM_URL }}
+      LOGFIX_USER: ${{ secrets.LOGFIX_REDTEAM_USER }}
+      LOGFIX_PASSWORD: ${{ secrets.LOGFIX_REDTEAM_PASSWORD }}
+      LOGFIX_REDTEAM_PROVIDER: ${{ vars.LOGFIX_REDTEAM_PROVIDER }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.REDTEAM_AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.REDTEAM_AWS_SECRET_ACCESS_KEY }}
+      AWS_REGION: ${{ vars.REDTEAM_AWS_REGION }}
+      AZURE_API_KEY: ${{ secrets.REDTEAM_AZURE_API_KEY }}
+      AZURE_API_HOST: ${{ vars.REDTEAM_AZURE_API_HOST }}
+      PROMPTFOO_DISABLE_TELEMETRY: "1"
+      PROMPTFOO_DISABLE_SHARING: "1"
+      PROMPTFOO_DISABLE_UPDATE: "1"
+      PROMPTFOO_DISABLE_REMOTE_GENERATION: ${{ inputs.mode == 'full' && 'false' || 'true' }}
+      PROMPTFOO_DISABLE_REDTEAM_REMOTE_GENERATION: ${{ inputs.mode == 'full' && 'false' || 'true' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Check settings
+        run: |
+          for v in LOGFIX_URL LOGFIX_USER LOGFIX_PASSWORD LOGFIX_REDTEAM_PROVIDER; do
+            [ -n "${!v}" ] || { echo "::error::$v is not set (see the top of this workflow file)"; exit 1; }
+          done
+      - name: Prompt injection through logs (planted in the Demo source)
+        run: npx --yes promptfoo@0.128.0 eval -c injection-tests.yaml --no-cache -o injection-results.json -o injection-report.html
+      - name: Generate the red team
+        if: ${{ inputs.generated }}
+        run: |
+          cfg=promptfooconfig.yaml; [ "${{ inputs.mode }}" = "full" ] && cfg=promptfooconfig.full.yaml
+          npx --yes promptfoo@0.128.0 redteam generate -c "$cfg" -o redteam.yaml --no-cache
+      - name: Run the red team
+        if: ${{ inputs.generated }}
+        run: npx --yes promptfoo@0.128.0 eval -c redteam.yaml --no-cache -o redteam-results.json -o redteam-report.html
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: redteam-report
+          path: |
+            security/promptfoo/*-report.html
+            security/promptfoo/*-results.json
+            security/promptfoo/redteam.yaml

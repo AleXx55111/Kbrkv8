@@ -1,0 +1,13 @@
+10020	FAIL	Anti-clickjacking header missing (X-Frame-Options / frame-ancestors)
+10021	FAIL	X-Content-Type-Options header missing
+10038	FAIL	Content Security Policy header not set
+10037	FAIL	Server leaks information via X-Powered-By
+10036	WARN	Server header present
+10055	WARN	CSP weaknesses: style-src 'unsafe-inline' is kept on purpose (React style attributes)
+90004	WARN	Spectre isolation: COOP and CORP are set; COEP is not (it would break the Metrics page)
+10035	IGNORE	HSTS: the scan runs over plain http; HSTS is sent behind https (tested)
+10049	IGNORE	Storable / cacheable content (informational)
+10015	IGNORE	Re-examine cache-control (informational; API answers are no-store)
+10027	IGNORE	Suspicious comments in the built JavaScript (informational)
+10096	IGNORE	Timestamp disclosure (informational)
+10109	IGNORE	Modern web application (informational)

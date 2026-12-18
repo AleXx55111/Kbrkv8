@@ -1,0 +1,55 @@
+# yaml-language-server: $schema=https://render.com/schema/render.yaml.json
+# Render Blueprint for LogFix AI. In Render: New > Blueprint > pick this repository.
+# A persistent disk needs a paid plan. "standard" (2 GB) is needed only with the bundled Grafana metrics page;
+# without Grafana "starter" (512 MB) is enough.
+services:
+  - type: web
+    name: logfix-ai
+    runtime: docker
+    plan: standard
+    healthCheckPath: /api/health
+    autoDeploy: true
+    disk:
+      name: logfix-data
+      mountPath: /data          # database, backups and uploads live here and survive redeploys
+      sizeGB: 5
+    envVars:
+      # ---- required ----
+      - key: LOGFIX_ENV
+        value: production       # refuses to start without the two secrets below
+      - key: LOGFIX_SECRET_KEY  # encrypts saved tokens and keys. Never change it after the first start.
+        generateValue: true
+      - key: LOGFIX_JWT_SECRET  # signs sign-in sessions
+        generateValue: true
+      - key: LOGFIX_ADMIN_PASSWORD   # the "admin" user's first password; you type it when the Blueprint is created
+        sync: false
+      # ---- AI model (also changeable in Administration > AI model) ----
+      - key: LLM_PROVIDER
+        value: bedrock          # bedrock | azure_openai | mock
+      - key: AWS_REGION
+        value: us-east-1
+      - key: BEDROCK_MODEL_ID
+        value: us.amazon.nova-pro-v1:0
+      - key: AWS_ACCESS_KEY_ID
+        sync: false
+      - key: AWS_SECRET_ACCESS_KEY
+        sync: false
+      - key: AZURE_OPENAI_API_VERSION
+        value: v1
+      # ---- backups ----
+      - key: LOGFIX_BACKUP_HOURS
+        value: "24"
+      - key: LOGFIX_BACKUP_AZURE_SAS_URL   # optional: container SAS URL for off-server copies
+        sync: false
+      # ---- single sign-on (optional; leave empty until the Entra ID app registration exists) ----
+      - key: LOGFIX_OIDC_ISSUER            # https://login.microsoftonline.com/<tenant-id>/v2.0
+        sync: false
+      - key: LOGFIX_OIDC_CLIENT_ID
+        sync: false
+      - key: LOGFIX_OIDC_CLIENT_SECRET
+        sync: false
+      - key: LOGFIX_LOCAL_LOGIN
+        value: "on"             # set to admin-only once SSO works
+      # ---- metrics page ----
+      - key: LOGFIX_GRAFANA_MODE
+        value: bundled          # "off" to save about 300 MB of memory

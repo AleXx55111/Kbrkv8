@@ -1,0 +1,99 @@
+# Security checks on every push and pull request, and weekly (new advisories appear without code changes).
+name: security
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "17 3 * * 1"
+permissions:
+  contents: read
+  security-events: write
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r backend/requirements-dev.txt
+      - run: cd backend && python -m pytest -q
+  python-dependencies:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install pip-audit bandit
+      - name: Known vulnerabilities in Python packages
+        run: pip-audit -r backend/requirements.txt
+      - name: Static analysis of the Python code (high severity only)
+        run: bandit -r backend/app -lll -q
+  frontend-dependencies:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - run: cd frontend && npm ci && npm audit --audit-level=high
+  container-and-secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Secrets accidentally committed
+        uses: gitleaks/gitleaks-action@v2
+        continue-on-error: true      # organisation accounts need a free GITLEAKS_LICENSE secret
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build the image
+        run: docker build -t logfix:scan .
+      - name: Scan the image for known vulnerabilities
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: logfix:scan
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "0"             # report only at first; set to "1" once the base images are clean
+  code-scan:
+    # Semgrep: security rules for the React frontend and the Python backend (bandit above covers Python only).
+    # Report only at first: findings are listed in the log and attached as a SARIF file. To block merges on
+    # serious findings, add  --error --severity ERROR  to the command.
+    runs-on: ubuntu-latest
+    container: { image: semgrep/semgrep }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Semgrep
+        run: >
+          semgrep scan --metrics=off
+          --config p/javascript --config p/react --config p/python --config p/secrets
+          --exclude frontend/dist --exclude sample_repo
+          --sarif-output=semgrep.sarif
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: semgrep-report, path: semgrep.sarif }
+  web-scan:
+    # OWASP ZAP baseline: starts the real app and checks what a browser receives (security headers, cookies,
+    # information leaks). Passive only: it does not attack the app. Rules in .github/zap-rules.tsv; a FAIL rule
+    # breaks the build, warnings are reported in the attached HTML report.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and start LogFix (demo data only)
+        run: |
+          docker build -t logfix:zap .
+          docker run -d --name logfix -p 8000:8000 -e LOGFIX_DISABLE_SCHEDULER=1 \
+            -e LOGFIX_ADMIN_PASSWORD="Scan-$(openssl rand -hex 12)" logfix:zap
+          for i in $(seq 1 60); do curl -fs http://127.0.0.1:8000/api/health && break; sleep 2; done
+          curl -fs http://127.0.0.1:8000/api/health
+      - name: OWASP ZAP baseline scan
+        run: |
+          mkdir -p zap && cp .github/zap-rules.tsv zap/ && chmod -R a+rwX zap
+          docker run --rm --network host -v "$PWD/zap:/zap/wrk:rw" ghcr.io/zaproxy/zaproxy:stable \
+            zap-baseline.py -t http://127.0.0.1:8000 -c zap-rules.tsv -j -I \
+            -r zap-report.html -J zap-report.json
+      - name: App log (for failures)
+        if: always()
+        run: docker logs logfix 2>&1 | tail -100
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: zap-report, path: zap/ }
