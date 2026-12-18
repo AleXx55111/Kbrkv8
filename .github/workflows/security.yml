@@ -41,7 +41,7 @@ jobs:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
       - name: Secrets accidentally committed
-        uses: gitleaks/gitleaks-action@v2
+        uses: gitleaks/gitleaks-action@v3
         continue-on-error: true      # organisation accounts need a free GITLEAKS_LICENSE secret
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
