@@ -1,6 +1,6 @@
 # Tested versions as the minimum, capped below the next major release (no surprise breaking upgrades).
 fastapi>=0.165,<1.0
-uvicorn[standard]>=0.54,<1.0
+uvicorn[standard]>=0.57.0,<1.0
 pydantic>=2.13,<3
 httpx>=0.28,<1.0
 boto3>=1.44,<2
