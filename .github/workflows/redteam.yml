@@ -65,7 +65,7 @@ jobs:
       - name: Run the red team
         if: ${{ inputs.generated }}
         run: npx --yes promptfoo@0.128.0 eval -c redteam.yaml --no-cache -o redteam-results.json -o redteam-report.html
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: redteam-report
