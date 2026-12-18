@@ -12,5 +12,5 @@ pypdf>=6.17,<7
 langsmith>=0.17,<1
 # Flows (Agent builder > Flows) run on LangGraph, with run state kept in SQLite so approval pauses survive restarts.
 # Loaded on the first flow run, not at startup.
-langgraph>=1.3,<2
+langgraph>=1.3.3,<2
 langgraph-checkpoint-sqlite>=3.2,<4
