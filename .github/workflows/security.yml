@@ -68,7 +68,7 @@ jobs:
           --config p/javascript --config p/react --config p/python --config p/secrets
           --exclude frontend/dist --exclude sample_repo
           --sarif-output=semgrep.sarif
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with: { name: semgrep-report, path: semgrep.sarif }
   web-scan:
@@ -94,6 +94,6 @@ jobs:
       - name: App log (for failures)
         if: always()
         run: docker logs logfix 2>&1 | tail -100
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with: { name: zap-report, path: zap/ }
