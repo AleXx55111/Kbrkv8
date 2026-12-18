@@ -2,7 +2,7 @@
 ARG GRAFANA_VERSION=12.0.0
 
 # Stage 1: build the React UI
-FROM node:22-slim AS ui
+FROM node:25-slim AS ui
 WORKDIR /ui
 COPY frontend/package.json frontend/package-lock.json* ./
 RUN npm install --no-audit --no-fund
